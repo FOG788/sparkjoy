@@ -24,14 +24,14 @@ export function createHourglassRenderer(canvas, {mobile} = {}) {
     emissive:0x00819e, specular:0xffffff, shininess:14});
   const light = new T.MeshBasicMaterial({color:0xffedab});
   const glow = new T.MeshBasicMaterial({color:0x67faff});
-  function mesh(geometry, material, y=0, x=0, z=0) {
+  function mesh(geometry, material, y=0, x=0, z=0, parent=body) {
     const obj = new T.Mesh(geometry,material);
     obj.position.set(x,y,z);
-    body.add(obj);
+    parent.add(obj);
     return obj;
   }
-  function ring(y,r,w,material) {
-    mesh(new T.TorusGeometry(r,w,10,sides),material,y).rotation.x=Math.PI/2;
+  function ring(y,r,w,material,parent=body) {
+    mesh(new T.TorusGeometry(r,w,10,sides),material,y,0,0,parent).rotation.x=Math.PI/2;
   }
   function beam(x,y,z,color,power) {
     const lamp = new T.DirectionalLight(color,power);
@@ -46,9 +46,11 @@ export function createHourglassRenderer(canvas, {mobile} = {}) {
   // Mirrored stepped crowns, engraved minute marks and faceted stones.
   const tick = new T.BoxGeometry(.028,.12,.025);
   const jewel = new T.OctahedronGeometry(1);
-  for(const sign of [-1,1]){
+  const topCrown=new T.Group(), bottomCrown=new T.Group();
+  body.add(topCrown,bottomCrown);
+  for(const [sign,crown] of [[1,topCrown],[-1,bottomCrown]]){
     const disk = (y,outer,inner,h,material) =>
-      mesh(new T.CylinderGeometry(outer,inner,h,sides),material,sign*y).rotation.z=sign<0?Math.PI:0;
+      mesh(new T.CylinderGeometry(outer,inner,h,sides),material,sign*y,0,0,crown).rotation.z=sign<0?Math.PI:0;
     disk(2.58,2.13,1.49,.38,bronze);
     disk(2.88,2.18,2.18,.32,enamel);
     disk(3.15,1.84,2.22,.23,gold);
@@ -56,31 +58,37 @@ export function createHourglassRenderer(canvas, {mobile} = {}) {
     for(const [y,r,w,mat] of [[2.4,1.51,.07,gold],[2.53,1.76,.035,light],
       [2.71,2.12,.085,gold],[2.78,2.18,.016,glow],[3.04,2.19,.056,gold],
       [3.17,2.04,.018,light],[3.37,1.71,.05,gold],[3.39,1.4,.026,glow]]){
-      ring(sign*y,r,w,mat);
+      ring(sign*y,r,w,mat,crown);
     }
     for(let i=0;i<72;i++){
       const a=i*tau/72;
-      const mark=mesh(tick,i%3?bronze:light,sign*2.91,2.185*Math.sin(a),2.185*Math.cos(a));
+      const mark=mesh(tick,i%3?bronze:light,sign*2.91,2.185*Math.sin(a),2.185*Math.cos(a),crown);
       mark.rotation.y=a;
       if(i%3) mark.scale.y=.55;
     }
-    for(const x of [-1,0,1]){
-      const z=Math.sqrt(2.2**2-x*x);
-      mesh(jewel,gold,sign*2.88,x,z).scale.set(.32,.36,.14);
-      mesh(jewel,gem,sign*2.88,x,z+.065).scale.set(.22,.265,.16);
-    }
-    for(const x of [-1.85,1.85]){
-      mesh(new T.CylinderGeometry(.115,.115,5.3,20),gold,0,x);
-      mesh(new T.CylinderGeometry(.037,.037,4.4,12),enamel,0,x,.114);
-      for(const y of [-2.25,-1.98,1.98,2.25]) {
-        mesh(new T.CylinderGeometry(.19,.19,.12,24),bronze,y,x);
-        mesh(new T.CylinderGeometry(.20,.20,.045,24),light,y,x);
-      }
-      mesh(jewel,gold,0,x,.11).scale.set(.24,.53,.13);
-      mesh(jewel,gem,0,x,.18).scale.set(.155,.4,.14);
+    // A larger origin stone marks the start of each revolution.
+    for(let i=0;i<12;i++){
+      const socket=new T.Group();
+      socket.rotation.y=i*tau/12;
+      socket.position.y=sign*2.88;
+      const size=i===0?1.16:.8;
+      socket.scale.set(size,size,1);
+      crown.add(socket);
+      mesh(jewel,gold,0,0,2.2,socket).scale.set(.32,.36,.14);
+      mesh(jewel,gem,0,0,2.265,socket).scale.set(.22,.265,.16);
     }
   }
-
+  // Keep the pillars fixed while the crowns rotate.
+  for(const x of [-1.85,1.85]){
+    mesh(new T.CylinderGeometry(.115,.115,5.3,20),gold,0,x);
+    mesh(new T.CylinderGeometry(.037,.037,4.4,12),enamel,0,x,.114);
+    for(const y of [-2.25,-1.98,1.98,2.25]) {
+      mesh(new T.CylinderGeometry(.19,.19,.12,24),bronze,y,x);
+      mesh(new T.CylinderGeometry(.20,.20,.045,24),light,y,x);
+    }
+    mesh(jewel,gold,0,x,.11).scale.set(.24,.53,.13);
+    mesh(jewel,gem,0,x,.18).scale.set(.155,.4,.14);
+  }
   // Fresnel edge and narrow softbox reflections leave the centre clear.
   const glass = new T.ShaderMaterial({
     transparent:true, depthWrite:false,
@@ -210,7 +218,10 @@ export function createHourglassRenderer(canvas, {mobile} = {}) {
     }
     const pulse=Math.max(0,1-(t-finish)/1.25);
     gem.emissiveIntensity=1+4*pulse+kick;
-    body.rotation.y=animate&&flowEnabled&&ratio<1 ? .085*Math.sin(t*.75):0;
+    // Positive Y rotation is counterclockwise when viewed from above.
+    const turn=animate ? tau*model.clampRatio(ratio) : 0;
+    topCrown.rotation.y=turn;
+    bottomCrown.rotation.y=-turn;
     body.rotation.z=kick*.019*Math.sin(30*t);
     kick*=.83;
     if(kick<.001) kick=0;

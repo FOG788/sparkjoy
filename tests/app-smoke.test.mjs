@@ -38,7 +38,7 @@ function createBrowserStub(){
     addEventListener(type,handler){(this.listeners[type]??=[]).push(handler);}
     dispatch(type,event={}){for(const handler of this.listeners[type]??[])handler({...event,target:this});}
     setAttribute(){}
-    getAttribute(name){return name==='content'?'r12':null;}
+    getAttribute(name){return name==='content'?'r13':null;}
     appendChild(child){this.children.push(child);return child;}
     removeChild(child){this.children=this.children.filter((item)=>item!==child);}
     remove(){}
@@ -53,8 +53,8 @@ function createBrowserStub(){
   const getElement=(id)=>{if(!elements.has(id))elements.set(id,new ElementStub(id));return elements.get(id);};
   const storage=new Map([['sj_highscore_sec','3600']]);
   const document={
-    body:getElement('body'),documentElement:{style:{setProperty(){}}},activeElement:null,hidden:false,title:'SparkJoy Editor — Crack Shot (r12)',cookie:'',
-    getElementById:getElement,querySelectorAll(){return [];},querySelector(selector){return selector.includes('sparkjoy-version')?{getAttribute:()=>'r12'}:null;},
+    body:getElement('body'),documentElement:{style:{setProperty(){}}},activeElement:null,hidden:false,title:'SparkJoy Editor — Crack Shot (r13)',cookie:'',
+    getElementById:getElement,querySelectorAll(){return [];},querySelector(selector){return selector.includes('sparkjoy-version')?{getAttribute:()=>'r13'}:null;},
     createElement(){return new ElementStub();},createRange(){return {setStart(){},collapse(){},setStartAfter(){}};},addEventListener(){},removeEventListener(){},execCommand(){return true;}
   };
   documentRef=document;
