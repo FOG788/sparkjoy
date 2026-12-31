@@ -26,7 +26,7 @@ function createBrowserStub(){
     contains(name){return this.values.has(name);}
   }
 
-  const defaults={fontSize:'16',editorMeasure:'120',intensity:'15',soundVol:'100',realism:'100',reverb:'85',jam:'0',warnTh:'80',badTh:'100',warmupSec:'10',hourglassOpacity:'20',autoReset:'180',hourglassDuration:'600',mode:'write'};
+  const defaults={fontSize:'16',editorMeasure:'120',intensity:'15',soundVol:'100',realism:'100',reverb:'85',jam:'0',warnTh:'80',badTh:'100',warmupSec:'10',hourglassOpacity:'95',autoReset:'180',hourglassDuration:'600',mode:'write'};
   const gradient={addColorStop(){}};
   const canvasContext=new Proxy({setTransform(){},clearRect(){},createLinearGradient(){return gradient;},createRadialGradient(){return gradient;}},{get:(target,property)=>property in target?target[property]:(()=>{})});
 
@@ -38,7 +38,7 @@ function createBrowserStub(){
     addEventListener(type,handler){(this.listeners[type]??=[]).push(handler);}
     dispatch(type,event={}){for(const handler of this.listeners[type]??[])handler({...event,target:this});}
     setAttribute(){}
-    getAttribute(name){return name==='content'?'r11':null;}
+    getAttribute(name){return name==='content'?'r12':null;}
     appendChild(child){this.children.push(child);return child;}
     removeChild(child){this.children=this.children.filter((item)=>item!==child);}
     remove(){}
@@ -53,8 +53,8 @@ function createBrowserStub(){
   const getElement=(id)=>{if(!elements.has(id))elements.set(id,new ElementStub(id));return elements.get(id);};
   const storage=new Map([['sj_highscore_sec','3600']]);
   const document={
-    body:getElement('body'),documentElement:{style:{setProperty(){}}},activeElement:null,hidden:false,title:'SparkJoy Editor — Crack Shot (r11)',cookie:'',
-    getElementById:getElement,querySelectorAll(){return [];},querySelector(selector){return selector.includes('sparkjoy-version')?{getAttribute:()=>'r11'}:null;},
+    body:getElement('body'),documentElement:{style:{setProperty(){}}},activeElement:null,hidden:false,title:'SparkJoy Editor — Crack Shot (r12)',cookie:'',
+    getElementById:getElement,querySelectorAll(){return [];},querySelector(selector){return selector.includes('sparkjoy-version')?{getAttribute:()=>'r12'}:null;},
     createElement(){return new ElementStub();},createRange(){return {setStart(){},collapse(){},setStartAfter(){}};},addEventListener(){},removeEventListener(){},execCommand(){return true;}
   };
   documentRef=document;

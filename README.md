@@ -26,4 +26,4 @@ node --test
 ## スクリーンショット取得メモ（開発向け）
 
 - UI確認時は `4173` 番ポートで配信すると安定します（`8000` は環境によって競合し、白画面/404になる場合があります）。
-- 砂時計の見た目確認は `#hourglassCanvas` 要素を直接撮ると判別しやすいです。
+- 本文に入力して砂の流れを確認します。`#hourglassWidget.webgl-ready` では `#hourglass3dCanvas` が表示され、WebGL非対応時は `#hourglassCanvas` に切り替わります。

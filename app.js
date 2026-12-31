@@ -181,7 +181,7 @@ window.makeFilename = makeFilename; // 念のため外にも公開
     fs:16,
     measure:120,
     hourglass:600,
-    hourglassOpacity:20
+    hourglassOpacity:95
   };
   function makeCookieBackedNumberSetting(name){
     const storageKey=LS[name];
@@ -243,8 +243,8 @@ window.makeFilename = makeFilename; // 念のため外にも公開
     const rect=hourglassCanvas.getBoundingClientRect();
     const w=Math.max(120, Math.round(rect.width||260));
     const h=Math.max(200, Math.round(rect.height||420));
-    hourglassCanvas.width=Math.round(w*dpr);
-    hourglassCanvas.height=Math.round(h*dpr);
+    if(hourglassCanvas.width!==Math.round(w*dpr)) hourglassCanvas.width=Math.round(w*dpr);
+    if(hourglassCanvas.height!==Math.round(h*dpr)) hourglassCanvas.height=Math.round(h*dpr);
 
     const hg=hourglassCanvas.getContext('2d');
     hg.setTransform(dpr,0,0,dpr,0,0);
@@ -395,8 +395,8 @@ window.makeFilename = makeFilename; // 念のため外にも公開
       hg.fill();
     }
 
+    const bottomFillY=solveFillBottomY(bottomArea);
     if(bottomArea>0.5){
-      const bottomFillY=solveFillBottomY(bottomArea);
       const bottomSandBaseY=bottomChamberBottomY;
       hg.beginPath();
       hg.moveTo(cx+halfWidthAtY(bottomSandBaseY), bottomSandBaseY);
@@ -412,28 +412,16 @@ window.makeFilename = makeFilename; // 念のため外にも公開
     }
 
     if(flowEnabled && ratio>0 && ratio<1){
-      const streamW=Math.max(1.8, w*0.0048);
-      const streamH=bowlH*0.7;
-      const streamTop=neckY-1;
-      const streamTime=animTimeSec;
-      const seed=ratio*173.0 + streamTime*6.0;
-
-      const grains=13;
-      for(let i=0;i<grains;i++){
-        const rand=Math.sin((i+1)*12.9898+seed*0.7)*43758.5453;
-        const frac=rand-Math.floor(rand);
-        const t=((streamTime*(0.9+frac*1.3)) + frac)%1;
-        const y=streamTop+streamH*t;
-        const phase=seed+i*2.37;
-        const wobble=(Math.sin(streamTime*4.4 + i*1.7)*0.5+0.5);
-        const sway=(Math.sin(phase)*streamW*4.2 + Math.sin(phase*0.43+streamTime*3.2)*streamW*2.2) + (frac-0.5)*streamW*5.2*wobble;
-        const r=Math.max(1.1, streamW*(0.74+0.4*Math.sin(seed+i*2.1)));
+      const length=bottomFillY-neckY;
+      hg.fillStyle='#fff4ac';
+      hg.fillRect(cx-1,neckY,2,length);
+      hg.shadowColor='#ffab18'; hg.shadowBlur=4;
+      for(let i=0;i<54;i++){
+        const phase=(animTimeSec*(1.6+i%5*.09)+i*.618)%1;
         hg.beginPath();
-        hg.fillStyle=`rgba(248,208,107,${0.4+0.45*(1-t)})`;
-        hg.arc(cx+sway, y, r, 0, Math.PI*2);
+        hg.arc(cx+Math.sin(i*17)*w*.012,neckY+length*phase*phase,Math.max(1,w*.005),0,Math.PI*2);
         hg.fill();
       }
-
     }
     hg.restore();
 
@@ -452,7 +440,7 @@ window.makeFilename = makeFilename; // 念のため外にも公開
 
   function updateHourglass(elapsedSec=0, nowMs=performance.now()){
     if(!hourglassWidget || !hourglassSel) return;
-    const opacityRatio=Math.max(0.05, Math.min(0.6, (parseInt(hourglassOpacityEl?.value||'20',10)||20)/100));
+    const opacityRatio=Number(hourglassOpacityEl.value)/100;
     const limitSec=Math.max(0, parseInt(hourglassSel.value,10) || 0);
     hourglassWidget.style.opacity=String(opacityRatio);
     if(limitSec<=0){
@@ -460,7 +448,10 @@ window.makeFilename = makeFilename; // 念のため外にも公開
       hourglassWidget.dataset.ratio='0';
       return;
     }
+    const wasHidden=hourglassWidget.hidden;
     hourglassWidget.hidden=false;
+    if(wasHidden) hourglassRenderer?.resize();
+    if(document.hidden || document.body.classList.contains('tab-guide')) return;
     const ratio=Math.max(0, Math.min(1, elapsedSec/limitSec));
     hourglassWidget.dataset.ratio=String(ratio);
     if(hourglassRenderer){
@@ -547,8 +538,6 @@ window.makeFilename = makeFilename; // 念のため外にも公開
     }
     if(hourglassOpacityEl){
       hourglassOpacityEl.addEventListener('input', ()=>{
-        saveHourglassOpacity(parseInt(hourglassOpacityEl.value,10)||20);
-        refreshUI();
         updateHourglass(getEffectiveElapsedSec());
       });
     }
@@ -609,13 +598,18 @@ window.makeFilename = makeFilename; // 念のため外にも公開
   function shouldAnimateHourglass(elapsedSec=getEffectiveElapsedSec()){
     const limitSec=Math.max(0,parseInt(hourglassSel?.value||'0',10)||0);
     const visible=!document.hidden&&!document.body.classList.contains('tab-guide')&&limitSec>0;
-    return visible&&((!!typingStart&&elapsedSec<limitSec)||!!hourglassRenderer?.needsAnimation());
+    return visible&&toggleFx.checked&&!reducedMotionQuery.matches&&
+      ((!!typingStart&&elapsedSec<limitSec)||!!hourglassRenderer?.needsAnimation());
   }
   function startHourglassAnimation(){
     if(hourglassAnimRaf) return;
+    let lastFrame=-Infinity;
     const tick=(now)=>{
       const elapsed=getEffectiveElapsedSec(now);
-      updateHourglass(elapsed,now);
+      if(now-lastFrame>=32 || elapsed>=Number(hourglassSel.value)){
+        updateHourglass(elapsed,now);
+        lastFrame=now;
+      }
       if(shouldAnimateHourglass(elapsed)) hourglassAnimRaf=requestAnimationFrame(tick);
       else hourglassAnimRaf=0;
     };
@@ -707,7 +701,17 @@ window.makeFilename = makeFilename; // 念のため外にも公開
       syncHourglassAnimation();
     });
   }
-  addEventListener('pagehide',()=>hourglassRenderer?.dispose(),{once:true});
+  if(typeof ResizeObserver==='function'){
+    new ResizeObserver(()=>{
+      hourglassRenderer?.resize();
+      syncHourglassAnimation();
+    }).observe(hourglass3dCanvas);
+  }
+  addEventListener('pagehide',event=>{
+    stopHourglassAnimation();
+    if(!event.persisted) hourglassRenderer?.dispose();
+  });
+  addEventListener('pageshow',syncHourglassAnimation);
 
   // Crack effect
   const cracks=[], flashes=[], holes=[];

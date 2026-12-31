@@ -1,4 +1,4 @@
-    :root{ --bg:#0b0f14; --ink:#e6ecf3; --muted:#9fb3c7; --panel:rgba(255,255,255,0.05); --border:rgba(255,255,255,0.12); --hourglass-width:clamp(240px,34vw,620px); --editor-left-padding:clamp(24px,6vw,72px); --editor-right-padding:calc(var(--hourglass-width) + 24px); }
+    :root{ --bg:#0b0f14; --ink:#e6ecf3; --muted:#9fb3c7; --panel:rgba(255,255,255,0.05); --border:rgba(255,255,255,0.12); --editor-left-padding:clamp(12px,4vw,60px); --editor-right-padding:var(--editor-left-padding); }
     *{box-sizing:border-box}
     html,body{height:100%}
     body{margin:0; min-height:100dvh; display:flex; flex-direction:column; overflow:hidden; background:var(--bg); color:var(--ink); font:16px/1.6 system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans JP", sans-serif;}
@@ -15,9 +15,10 @@
     .chip{display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:999px; background:rgba(0,0,0,.25); border:1px solid var(--border)}
     .chip input[type="range"], .chip select{width:140px}
     
-    #editorWrap{margin:0 12px 12px; flex:1; min-height:0; overflow:auto; position:relative;}
+    #editorWrap{margin:0 12px 12px;flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:100%;container-type:size}
+    #editorWrap:has(#hourglassWidget:not([hidden])) #editor{--editor-right-padding:8px}
     #editor{
-      min-height:100%;
+      min-height:100%;height:max-content;min-width:0;
       width:100%;
       max-width:calc(var(--editor-measure) + var(--editor-left-padding) + var(--editor-right-padding));
       margin:0 auto;
@@ -47,34 +48,15 @@
 
 
     #hourglassWidget{
-      position:fixed;
-      right:12px;
-      top:calc(env(safe-area-inset-top) + 136px);
-      bottom:12px;
-      width:var(--hourglass-width);
-      min-width:0;
-      padding:14px 18px;
-      border-left:1px solid rgba(255,255,255,.1);
-      background:linear-gradient(270deg, rgba(18,26,38,.55), rgba(18,26,38,.2) 50%, rgba(18,26,38,0));
-      display:flex;
-      align-items:center;
-      justify-content:center;
-      pointer-events:none;
-      z-index:12;
-      contain:layout paint;
-      transform:translateZ(0);
-      isolation:isolate;
+      position:sticky;top:0;align-self:start;height:100%;
+      width:min(35vw,66vh,660px);width:min(35vw,72cqh,660px);
+      display:grid;place-items:center;pointer-events:none;
+      background:radial-gradient(ellipse 50% 48%,#20427366,transparent);
     }
     #hourglassWidget[hidden]{display:none}
     .hourglass-canvas{
-      position:absolute;
-      inset:14px 18px;
-      width:min(calc(100% - 36px), 400px);
-      height:auto;
-      aspect-ratio:2 / 3;
-      max-height:760px;
-      margin:auto;
-      filter:drop-shadow(0 8px 20px rgba(0,0,0,.28));
+      grid-area:1/1;width:100%;height:auto;aspect-ratio:3/4;
+      min-width:0;min-height:0;filter:drop-shadow(0 8px 9px #0008);
     }
     .hourglass-canvas-webgl{opacity:0;transition:opacity .35s ease;z-index:2}
     .hourglass-canvas-fallback{opacity:1;transition:opacity .35s ease;z-index:1}
@@ -96,10 +78,11 @@
       .tabs{ top: calc(env(safe-area-inset-top) + 56px); }
       #toolbar{ top: calc(env(safe-area-inset-top) + 102px); }
     }
-    @media (max-width:720px) {
-      :root{--hourglass-width:clamp(96px,30vw,180px);--editor-right-padding:calc(var(--hourglass-width) + 12px)}
-      #hourglassWidget{padding:8px;right:6px}
-      .hourglass-canvas{inset:8px;width:calc(100% - 16px)}
+    @media (max-height:540px),(max-width:720px){
+      body.tab-editor #toolbar{padding:4px;margin-bottom:6px;overflow-x:auto;flex:none}
+      #statsBar{flex-wrap:nowrap;white-space:nowrap;width:max-content}
+      #statsBar .chip{padding:3px 6px;font-size:13px}
+      #hourglassWidget{width:min(32vw,70cqh)}
     }
     @media (prefers-reduced-motion:reduce) {
       #aura,body.shake-warn,body.shake-bad{animation:none!important;transition:none!important}

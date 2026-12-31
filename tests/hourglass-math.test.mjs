@@ -1,5 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+test('3D砂時計とThree.jsの相対参照先がすべて配布されている',()=>{
+  const visited=new Set();
+  function check(url){
+    if(visited.has(url.href)) return;
+    visited.add(url.href);
+    const source=readFileSync(url,'utf8');
+    assert.ok(source.trim().length);
+    for(const [,path] of source.matchAll(/\bfrom\s*['"](\.\.?\/[^'"]+)['"]/g)){
+      check(new URL(path,url));
+    }
+  }
+  check(new URL('../hourglass-3d.js',import.meta.url));
+  assert.ok(visited.has(new URL('../vendor/three.module.min.js',import.meta.url).href));
+});
 
 await import('../hourglass-math.js');
 const Hourglass=globalThis.SparkJoyHourglassMath;
