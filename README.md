@@ -1,6 +1,6 @@
 # SparkJoy
 
-静的サイトとして動作するエディターです（`index.html` + `session-core.js` + `app.js` + `styles.css`）。
+静的サイトとして動作するエディターです。音声再生は `sound-player.js`、セッション管理は `session-core.js` に分けています。
 
 ## ローカルで試す
 
@@ -19,6 +19,7 @@ python -m http.server 4173 --bind 0.0.0.0
 ```bash
 node --check session-core.js
 node --check app.js
+node --check sound-player.js
 node --test
 ```
 

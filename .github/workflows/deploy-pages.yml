@@ -27,6 +27,7 @@ jobs:
         run: |
           node --check session-core.js
           node --check app.js
+          node --check sound-player.js
 
       - name: Run regression tests
         run: node --test

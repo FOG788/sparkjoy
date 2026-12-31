@@ -536,6 +536,7 @@ window.makeFilename = makeFilename; // 念のため外にも公開
         Persistence.setCookie(key,el.checked?'1':'0');
         if(el===toggleFx&&!el.checked) clearVisualEffects();
         if(el===toggleFx) syncHourglassAnimation();
+        if(el===toggleSound&&!el.checked) soundPlayer.mute();
       });
     });
     if(hourglassSel){
@@ -828,86 +829,16 @@ window.makeFilename = makeFilename; // 念のため外にも公開
     if(cracks.length||flashes.length||holes.length) ensureFxAnimation();
   }
 
-  // Audio
-  // ======== Audio Samples (MP3) =========
-// GitHub Pages のプロジェクトサイトなので相対パスでOK（./sounds/～）
-let gunshotSampleUrls = [
-  './sounds/9mm-pistol-shoot-short-reverb-7152.mp3',
-  './sounds/9mm-pistol-shot-6349.mp3',
-  './sounds/gunshot-352466.mp3',
-  './sounds/pistol-shot-233473.mp3',
-  './sounds/heavy-breach-gunshot.mp3',
-  './sounds/grand-hall-gunshot.mp3'
-];
-
-const gunshotAudioPool=typeof Audio==='function'
-  ? gunshotSampleUrls.flatMap((url)=>Array.from({length:3},()=>{
-      const audio=new Audio(url);
-      audio.preload='auto';
-      audio.playsInline=true;
-      try{audio.load();}catch(_){}
-      return audio;
-    }))
-  : [];
-let gunshotVoiceCursor=0;
-const GUNSHOT_OUTPUT_SCALE=.25;
-
-function playGunshotMp3(volume,realism,onFailure){
-  if(!gunshotAudioPool.length) return false;
-  const variantsPerFile=3;
-  const fileIndex=(Math.random()*gunshotSampleUrls.length)|0;
-  const startVoice=(index,voiceVolume,rate,failureHandler)=>{
-    const voiceIndex=index*variantsPerFile+(gunshotVoiceCursor++%variantsPerFile);
-    const voice=gunshotAudioPool[voiceIndex];
-    voice.pause();
-    voice.currentTime=0;
-    voice.volume=Math.max(0,Math.min(1,voiceVolume));
-    voice.playbackRate=rate;
-    const playback=voice.play();
-    playback?.catch?.((error)=>{
-      console.warn('[gunshots] direct MP3 playback failed',error);
-      failureHandler?.();
-    });
-  };
-  try{
-    startVoice(fileIndex,volume,.97+Math.random()*.06*(.35+.65*realism),onFailure);
-    // 約半数は別の銃声を低く薄く重ね、単発の輪郭を保ったまま重量感を足す。
-    if(Math.random()<.52){
-      const lowLayerIndex=(fileIndex+1+((Math.random()*(gunshotSampleUrls.length-1))|0))%gunshotSampleUrls.length;
-      startVoice(lowLayerIndex,volume*(.28+.12*realism),.82+Math.random()*.08,null);
-    }
-    return true;
-  }catch(error){
-    console.warn('[gunshots] direct MP3 playback failed',error);
-    return false;
+  const soundPlayer = window.SparkJoyAudio.createPlayer(() => ({
+    enabled: toggleSound.checked,
+    volume: Number(soundVolEl.value) / 100,
+    realism: Number(realismEl.value) / 100,
+    reverb: Number(reverbEl.value) / 100,
+    pan: (lastCaret.x / innerWidth - .5) * 1.6
+  }));
+  for(const event of ['pointerdown','keydown']){
+    addEventListener(event, soundPlayer.prepare, {once:true});
   }
-}
-  let audioCtx=null, noiseBuf=null, irs=null;
-  function buildAudioAssets(){
-    const a=audioCtx; if(!a) return; const sr=a.sampleRate;
-    noiseBuf=a.createBuffer(1, Math.floor(sr*1), sr);
-    const ch=noiseBuf.getChannelData(0); for(let i=0;i<ch.length;i++){ ch[i]=Math.random()*2-1; }
-    function makeIR(seconds,decay){
-      const len=Math.max(1,Math.floor(sr*seconds)), buf=a.createBuffer(2,len,sr);
-      for(let c=0;c<2;c++){ const d=buf.getChannelData(c); let lp=0;
-        for(let i=0;i<len;i++){ const t=i/sr, amp=Math.exp(-t*decay); lp=0.98*lp+0.02*(Math.random()*2-1); d[i]=((Math.random()*2-1)*0.7+lp*0.3)*amp; } }
-      return buf;
-    }
-    irs={room:makeIR(0.35,8), hall:makeIR(1.10,3.3), plate:makeIR(0.70,6)};
-  }
-  function ensureAudio(){ if(!audioCtx){ const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return; audioCtx=new AC(); buildAudioAssets(); } }
-  function resumeAudio(){ try{ if(audioCtx && audioCtx.state==='suspended') audioCtx.resume(); }catch(_){} }
-  window.__gunVariants=[
-    {name:'pistol_close', crackHz:2600, crackQ:0.9, crackDur:0.06, thumpHz:90, thumpDur:0.22, pingHz:0,    tail:'room',  tailMix:0.25},
-    {name:'pistol_room',  crackHz:1900, crackQ:0.8, crackDur:0.08, thumpHz:85, thumpDur:0.28, pingHz:0,    tail:'hall',  tailMix:0.38},
-    {name:'revolver_snap',crackHz:3200, crackQ:1.2, crackDur:0.05, thumpHz:110,thumpDur:0.20, pingHz:0,    tail:'plate', tailMix:0.28},
-    {name:'distant_crack',crackHz:2400, crackQ:0.7, crackDur:0.07, thumpHz:70, thumpDur:0.18, pingHz:0,    tail:'hall',  tailMix:0.45, postLP:3500}
-  ];
-  let __sparkjoyKeyTimes=[]; const WPM_WINDOW_MS=2000;
-  function markKeystroke(){ const now=performance.now(); __sparkjoyKeyTimes.push(now); const cutoff=now-WPM_WINDOW_MS; while(__sparkjoyKeyTimes.length && __sparkjoyKeyTimes[0]<cutoff){__sparkjoyKeyTimes.shift();} }
-  function getWPM(){ const now=performance.now(), cutoff=now-WPM_WINDOW_MS; let count=0; for(let i=__sparkjoyKeyTimes.length-1;i>=0;i--){ if(__sparkjoyKeyTimes[i]>=cutoff) count++; else break; } const cps=count/(WPM_WINDOW_MS/1000); return (cps/5)*60 || 0; }
-  function mapWPM(wpm){ const low=20, high=100, t=Math.max(0,Math.min(1,(wpm-low)/(high-low))); return {t, durMul:1-0.4*t, wetMul:1-0.5*t, pingMul:1-0.6*t}; }
-  window.__sparkjoyWPM=getWPM; window.__mapWPM=mapWPM;
 
   let lastCaret={x:innerWidth/2,y:innerHeight/2};
   function caretClientPoint(){
@@ -981,55 +912,7 @@ function playGunshotMp3(volume,realism,onFailure){
       requestAnimationFrame(keepCaretCentered);
     });
   }
-  function playGunshot(forceProcedural=false){
-    if(!toggleSound.checked) return;
-    const UIvol=(+soundVolEl.value/100)*GUNSHOT_OUTPUT_SCALE;
-    const R=Math.max(0,Math.min(1,(+realismEl.value||0)/100)), RV=Math.max(0,Math.min(1,(+reverbEl.value||0)/100));
-    if(!forceProcedural&&playGunshotMp3(UIvol,R,()=>playGunshot(true))) return;
-    ensureAudio(); if(!audioCtx) return; resumeAudio();
-    const a=audioCtx, now=a.currentTime;
-    const v=window.__gunVariants[Math.floor(Math.random()*window.__gunVariants.length)];
-    const m=mapWPM(getWPM());
-    const crackDur=Math.max(0.03,Math.min(0.2, v.crackDur*(1.4-0.7*R))) * m.durMul;
-    const crackQ=v.crackQ*(0.7+0.9*R);
-    const thDur=v.thumpDur*(0.8+0.4*R) * m.durMul;
-    const thAmp=0.8+0.4*R;
-    const pingAmp=(v.pingHz?0.30*(1-0.85*R):0) * m.pingMul;
-    const wetMix=(v.tailMix||0.3)*(0.25+0.75*R)*(0.2+1.8*RV) * m.wetMul;
-    
-    const panNode=a.createStereoPanner? a.createStereoPanner():null;
-    if(panNode){ const pan=(lastCaret.x/innerWidth-0.5)*1.6; panNode.pan.setValueAtTime(Math.max(-1,Math.min(1,pan)), now); }
 
-    const comp=a.createDynamicsCompressor();
-    comp.threshold.setValueAtTime(-20-8*R,now); comp.knee.setValueAtTime(18+8*R,now); comp.ratio.setValueAtTime(2.5+3*R,now); comp.attack.setValueAtTime(0.003-0.001*R,now); comp.release.setValueAtTime(0.18-0.05*R,now);
-    const out=a.createGain(); out.gain.setValueAtTime(UIvol,now);
-
-    const crackSrc=a.createBufferSource(); crackSrc.buffer=noiseBuf; crackSrc.playbackRate.setValueAtTime(1+(Math.random()*0.2-0.1),now);
-    const crackBP=a.createBiquadFilter(); crackBP.type='bandpass'; crackBP.frequency.setValueAtTime(v.crackHz,now); crackBP.Q.setValueAtTime(crackQ,now);
-    const crackGain=a.createGain(); crackGain.gain.setValueAtTime(0.0001,now); crackGain.gain.exponentialRampToValueAtTime(1.0+0.2*R,now+0.002); crackGain.gain.exponentialRampToValueAtTime(0.0001,now+crackDur);
-    crackSrc.connect(crackBP).connect(crackGain);
-
-    const thOsc=a.createOscillator(); thOsc.type='triangle'; thOsc.frequency.setValueAtTime(v.thumpHz,now);
-    const thGain=a.createGain(); thGain.gain.setValueAtTime(thAmp,now); thGain.gain.exponentialRampToValueAtTime(0.0001,now+thDur); thOsc.connect(thGain);
-
-    // 読込待ちの代替音も、電子音ではなく低い砲声風の二層構造にする。
-    const subOsc=a.createOscillator(); subOsc.type='sine'; subOsc.frequency.setValueAtTime(62+Math.random()*10,now); subOsc.frequency.exponentialRampToValueAtTime(38,now+Math.max(.12,thDur));
-    const subGain=a.createGain(); subGain.gain.setValueAtTime(.95+.35*R,now); subGain.gain.exponentialRampToValueAtTime(.0001,now+Math.max(.16,thDur*1.35)); subOsc.connect(subGain);
-
-    const dry=a.createGain(), wet=a.createGain(); dry.gain.setValueAtTime(1,now); wet.gain.setValueAtTime(Math.min(1.0,wetMix*UIvol),now);
-    const conv=a.createConvolver(); conv.buffer=irs? irs[v.tail]:null;
-    const sum=a.createGain(); crackGain.connect(sum); thGain.connect(sum); subGain.connect(sum);
-    let post=null; if(v.postLP){ post=a.createBiquadFilter(); post.type='lowpass'; post.frequency.setValueAtTime(v.postLP,now); }
-    sum.connect(dry); sum.connect(conv); conv.connect(wet);
-    const head=a.createGain(); head.gain.setValueAtTime(1,now);
-    dry.connect(comp); wet.connect(comp); comp.connect(head);
-    const last=post? (head.connect(post), post):head;
-    if(panNode){ last.connect(panNode).connect(out).connect(a.destination); } else { last.connect(out).connect(a.destination); }
-    crackSrc.start(now); crackSrc.stop(now+crackDur+0.02);
-    thOsc.start(now);   thOsc.stop(now+thDur+0.05);
-    subOsc.start(now); subOsc.stop(now+Math.max(.18,thDur*1.4));
-  }
-  ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{if(toggleSound.checked){ensureAudio();resumeAudio();}},{once:true}));
 
   // IME（composition）: 変換中はカウントしないがFX/SFXは出す（60msスロットル）
   let isComposing=false, compBaseLen=0, lastCompFxAt=0;
@@ -1048,14 +931,7 @@ function playGunshotMp3(volume,realism,onFailure){
       while(cDeltaBuf.length&&cDeltaBuf[0].t<cutoff){cDeltaBuf.shift();}
       lastInputAt=now;
       updateStats();
-      const p = caretClientPoint();
-      spawnSingleImpactAround(p.x, p.y);
-      if(toggleFx.checked&&window.__lastSpeedLevel==='bad'){
-        flashes.push({x:p.x,y:p.y,age:0,life:36,size:240*(Math.max(0.6,(+intensityEl.value)/100))});
-      } else if(toggleFx.checked&&window.__lastSpeedLevel==='warn'){
-        flashes.push({x:p.x,y:p.y,age:0,life:22,size:160*(Math.max(0.6,(+intensityEl.value)/100))});
-      }
-      playGunshot();
+      crackAtCaret(true);
       impulseHourglass(delta);
     } else { 
       updateStats();
@@ -1063,11 +939,18 @@ function playGunshotMp3(volume,realism,onFailure){
     scheduleTW();
   });
 
-  function crackAtCaret(){
-    const jamP=Math.max(0,Math.min(1,(+jamEl.value||0)/100)); if(Math.random()<jamP) return;
+  function crackAtCaret(committed=false){
+    if(Math.random() < Number(jamEl.value)/100) return;
     const p = caretClientPoint();
     spawnSingleImpactAround(p.x, p.y);
-    playGunshot();
+    if(committed){
+      if(toggleFx.checked&&window.__lastSpeedLevel==='bad'){
+        flashes.push({x:p.x,y:p.y,age:0,life:36,size:240*(Math.max(0.6,(+intensityEl.value)/100))});
+      } else if(toggleFx.checked&&window.__lastSpeedLevel==='warn'){
+        flashes.push({x:p.x,y:p.y,age:0,life:22,size:160*(Math.max(0.6,(+intensityEl.value)/100))});
+      }
+    }
+    soundPlayer.play();
   }
 
   function onInput(ev){
@@ -1089,7 +972,7 @@ function playGunshotMp3(volume,realism,onFailure){
     lastInputAt=now;
     startStatsIfNeeded(Core.getSessionBaseLength(lenBefore,lenNow,isPaste));
     updateStats();
-    if(!isPaste && added>0){ markKeystroke(); crackAtCaret(); impulseHourglass(added); }
+    if(!isPaste && added>0){ soundPlayer.markKeystroke(); crackAtCaret(); impulseHourglass(added); }
     scheduleTW();
   }
   editor.addEventListener('input', onInput);

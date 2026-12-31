@@ -9,12 +9,13 @@ function createBrowserStub(){
   let documentRef=null;
   let audioPlayCount=0;
   const audioVolumes=[];
+  const played=[];
 
   class AudioStub{
     constructor(src){this.src=src;this.preload='';this.playsInline=false;this.currentTime=0;this.volume=1;this.playbackRate=1;}
     load(){}
     pause(){}
-    play(){audioPlayCount++;audioVolumes.push(this.volume);return Promise.resolve();}
+    play(){audioPlayCount++;audioVolumes.push(this.volume);played.push(this.src);return Promise.resolve();}
   }
 
   class ClassList{
@@ -37,7 +38,7 @@ function createBrowserStub(){
     addEventListener(type,handler){(this.listeners[type]??=[]).push(handler);}
     dispatch(type,event={}){for(const handler of this.listeners[type]??[])handler({...event,target:this});}
     setAttribute(){}
-    getAttribute(name){return name==='content'?'r10':null;}
+    getAttribute(name){return name==='content'?'r11':null;}
     appendChild(child){this.children.push(child);return child;}
     removeChild(child){this.children=this.children.filter((item)=>item!==child);}
     remove(){}
@@ -52,8 +53,8 @@ function createBrowserStub(){
   const getElement=(id)=>{if(!elements.has(id))elements.set(id,new ElementStub(id));return elements.get(id);};
   const storage=new Map([['sj_highscore_sec','3600']]);
   const document={
-    body:getElement('body'),documentElement:{style:{setProperty(){}}},activeElement:null,hidden:false,title:'SparkJoy Editor — Crack Shot (r10)',cookie:'',
-    getElementById:getElement,querySelectorAll(){return [];},querySelector(selector){return selector.includes('sparkjoy-version')?{getAttribute:()=>'r10'}:null;},
+    body:getElement('body'),documentElement:{style:{setProperty(){}}},activeElement:null,hidden:false,title:'SparkJoy Editor — Crack Shot (r11)',cookie:'',
+    getElementById:getElement,querySelectorAll(){return [];},querySelector(selector){return selector.includes('sparkjoy-version')?{getAttribute:()=>'r11'}:null;},
     createElement(){return new ElementStub();},createRange(){return {setStart(){},collapse(){},setStartAfter(){}};},addEventListener(){},removeEventListener(){},execCommand(){return true;}
   };
   documentRef=document;
@@ -73,15 +74,56 @@ function createBrowserStub(){
     getInterval:()=>intervalCallback,
     getAudioPlayCount:()=>audioPlayCount,
     getAudioVolumes:()=>audioVolumes.slice(),
+    played,
     setNow:(value)=>{now=value;},
     storage
   };
 }
 
-test('入力と無操作リセットの主要状態遷移が一貫する',()=>{
+function startApp(){
   const browser=createBrowserStub();
+  vm.runInContext(fs.readFileSync(new URL('../sound-player.js',import.meta.url),'utf8'),browser.context,{filename:'sound-player.js'});
   vm.runInContext(fs.readFileSync(new URL('../session-core.js',import.meta.url),'utf8'),browser.context,{filename:'session-core.js'});
   vm.runInContext(fs.readFileSync(new URL('../app.js',import.meta.url),'utf8'),browser.context,{filename:'app.js'});
+  return browser;
+}
+
+test('弾丸の通過音は連打時に間隔を空け、消音とIMEのジャム設定に従う',()=>{
+  const b=startApp();
+  const editor=b.getElement('editor');
+  const flyby='./sounds/bullet-flyby.mp3';
+  function type(now){
+    b.setNow(now);
+    editor.innerText+='a';
+    editor.dispatch('input',{inputType:'insertText'});
+  }
+  type(1000);
+  assert.equal(b.played[1],flyby);
+  for(const src of b.played) assert.ok(fs.statSync(new URL('../'+src,import.meta.url)).size>0);
+  type(1100);
+  assert.equal(b.played.filter(src=>src===flyby).length,1);
+  type(1300);
+  assert.equal(b.played.filter(src=>src===flyby).length,2);
+  const count=b.played.length;
+  const sound=b.getElement('toggleSound');
+  sound.checked=false;
+  sound.dispatch('change');
+  type(1700);
+  sound.checked=true;
+  b.getElement('jam').value='100';
+  editor.dispatch('compositionstart');
+  editor.innerText+='弾';
+  editor.dispatch('compositionend');
+  assert.equal(b.played.length,count);
+  b.getElement('jam').value='0';
+  editor.dispatch('compositionstart');
+  editor.innerText+='丸';
+  editor.dispatch('compositionend');
+  assert.equal(b.played.at(-1),flyby);
+});
+
+test('入力と無操作リセットの主要状態遷移が一貫する',()=>{
+  const browser=startApp();
 
   const editor=browser.getElement('editor');
   browser.setNow(1000);
